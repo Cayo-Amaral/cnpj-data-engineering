@@ -21,4 +21,5 @@ USER airflow
 RUN pip install --no-cache-dir \
     "pyspark==4.1.0" \
     "jupyterlab" \
-    "ipykernel"
+    "ipykernel" \
+    "mysql-connector-python"

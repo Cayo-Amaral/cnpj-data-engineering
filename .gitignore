@@ -30,3 +30,8 @@ venv/
 
 # IDE
 .vscode/
+
+# Experimental notebooks
+notebooks/silver_companies.ipynb
+# Tableau temporary files
+*.twbr

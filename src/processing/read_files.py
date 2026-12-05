@@ -23,10 +23,26 @@ def read_file(spark: SparkSession, file_path: Path, schema: StructType) -> DataF
             .schema(schema)
             .load(str(file_path))
         )
-        logger.info(f"Successfully read file with {df.count()} records.")
+        logger.info("Successfully created DataFrame from %s", file_path)
         
         return df
 
     except Exception:
-        print(f"Error occurred while reading file from {file_path}.")
+        logger.exception(f"Error occurred while reading file from {file_path}.")
+        raise
+
+def read_parquet(spark: SparkSession, file_path: Path) -> DataFrame:
+    logger.info(f"Reading Parquet files from {file_path}")
+
+    try:
+        df = spark.read.parquet(str(file_path))
+
+        logger.info("Successfully read Parquet files.")
+
+        return df
+
+    except Exception:
+        logger.exception(
+            f"Failed to read Parquet files from {file_path}"
+        )
         raise

@@ -1,50 +1,72 @@
 # CNPJ Data Engineering
 
-Pipeline de engenharia de dados desenvolvido com **Apache Airflow, PySpark e Docker**, utilizando dados públicos do Cadastro Nacional da Pessoa Jurídica (CNPJ).
+Pipeline de Engenharia de Dados desenvolvido com **Apache Airflow, PySpark e Docker**, utilizando dados públicos do Cadastro Nacional da Pessoa Jurídica (CNPJ).
 
-O objetivo do projeto é construir um fluxo automatizado de ingestão, processamento e organização de dados, aplicando conceitos da arquitetura Medallion (Bronze, Silver e Gold), processamento distribuído e orquestração de pipelines.
+O projeto implementa um fluxo automatizado de ingestão, processamento, validação, transformação e disponibilização de dados, seguindo a arquitetura Medallion (Bronze, Silver e Gold).
 
-> **Status:** Em desenvolvimento.
+A solução processa grandes volumes de dados cadastrais, constrói indicadores analíticos e disponibiliza os resultados em um banco MySQL, integrados a um dashboard desenvolvido no Tableau.
+
+**Status:** Pipeline implementado e executável localmente, com dashboard analítico disponível.
 
 ## Arquitetura
 
-O projeto utiliza a arquitetura Medallion para organizar os dados em diferentes camadas:
+O projeto utiliza a arquitetura Medallion para organizar os dados em três camadas:
 
-- **Bronze:** armazenamento dos dados brutos, preservando os arquivos originais.
-- **Silver:** limpeza, padronização e tratamento dos dados utilizando PySpark.
-- **Gold:** camada analítica destinada à construção de indicadores, agregações e estruturas para consumo.
+- **Bronze:** armazenamento dos arquivos originais, preservando os dados brutos.
+- **Silver:** leitura, limpeza, padronização, validação e tratamento dos dados utilizando PySpark.
+- **Gold:** construção de agregações e indicadores analíticos destinados ao consumo.
 
 ### Fluxo de dados
 
-O Apache Airflow será responsável por orquestrar as etapas do pipeline, coordenando a execução das tarefas de ingestão e processamento.
-
 ```text
-             Apache Airflow
-                   |
-                   v
-           Fonte de dados CNPJ
-                   |
-                   v
-               Ingestion
-                   |
-                   v
-                Bronze
-                   |
-                   v
-               PySpark
-                   |
-                   v
-                Silver
-                   |
-                   v
-             Transformações
-                   |
-                   v
-                 Gold
-                   |
-                   v
-                Consumo
+                  Apache Airflow
+                        |
+                        v
+                 Bronze Ingestion
+                        |
+                        v
+                     BRONZE
+                        |
+                        v
+                     SILVER
+                        |
+                 PySpark + Quality
+                        |
+                        v
+                      GOLD
+                        |
+                        v
+                  MySQL Database
+                        |
+                        v
+                 Tableau Dashboard
 ```
+
+O Apache Airflow coordena as etapas do pipeline por meio de DAGs independentes e uma DAG principal de orquestração.
+
+### Camadas de processamento
+
+**Bronze**
+
+- Download dos arquivos públicos do CNPJ.
+- Extração dos arquivos compactados.
+- Preservação dos dados originais.
+
+**Silver**
+
+- Leitura dos arquivos CSV com schemas explicitamente definidos.
+- Preservação dos códigos cadastrais como strings.
+- Padronização de campos e conversão de tipos.
+- Remoção e separação de registros inválidos.
+- Aplicação de regras de qualidade e deduplicação.
+- Armazenamento dos dados tratados em Parquet.
+
+**Gold**
+
+- Construção de indicadores sobre empresas, estabelecimentos e sócios.
+- Agregações por porte empresarial, natureza jurídica, situação cadastral, CNAE e localização.
+- Integração de informações entre diferentes entidades.
+- Disponibilização de 11 tabelas analíticas no MySQL.
 
 ## Tecnologias
 
@@ -52,20 +74,54 @@ O Apache Airflow será responsável por orquestrar as etapas do pipeline, coorde
 |---|---|
 | Python | Desenvolvimento da lógica de ingestão e processamento |
 | Apache Airflow | Orquestração dos pipelines |
-| Apache Spark / PySpark | Processamento distribuído dos dados |
+| Apache Spark / PySpark | Processamento distribuído |
 | Docker | Containerização e reprodução do ambiente |
 | PostgreSQL | Banco de metadados do Airflow |
-| MySQL | Banco de dados para consumo analítico |
+| MySQL | Armazenamento das tabelas analíticas |
 | Parquet | Armazenamento dos dados processados |
+| Tableau | Visualização e análise dos indicadores |
+| Jupyter Lab | Exploração e validação dos dados |
 | Git | Controle de versão |
 
 ## Fonte de dados
 
-Os dados utilizados são provenientes da base pública do CNPJ, disponibilizada por meio do repositório de dados abertos da Casa dos Dados.
+Os dados utilizados são provenientes da base pública do CNPJ, disponibilizada por meio da Casa dos Dados.
 
-O projeto utiliza arquivos CSV compactados em ZIP, que são baixados, extraídos e processados.
+O projeto utiliza arquivos compactados contendo informações de:
 
-Os arquivos originais não são versionados no GitHub devido ao seu tamanho. Eles são armazenados localmente na camada Bronze.
+- Empresas.
+- Estabelecimentos.
+- Sócios.
+
+Os arquivos são baixados, extraídos e processados automaticamente pelo pipeline.
+
+Os dados originais e intermediários não são versionados no GitHub devido ao seu volume.
+
+## Banco de dados analítico
+
+Os resultados da camada Gold são carregados no MySQL, disponibilizando 11 tabelas para consultas e visualizações.
+
+Entre os indicadores produzidos estão:
+
+- Empresas por porte.
+- Empresas por natureza jurídica.
+- Capital social por porte.
+- Empresas por porte e natureza jurídica.
+- Estabelecimentos por UF.
+- Estabelecimentos por situação cadastral.
+- Estabelecimentos por CNAE.
+- Sócios por qualificação.
+- Sócios por faixa etária.
+- Estabelecimentos por porte empresarial.
+- Sócios por porte empresarial.
+
+## Dashboard
+
+O projeto conta com um dashboard desenvolvido no Tableau, conectado ao banco MySQL.
+
+O painel apresenta indicadores gerais e visualizações sobre o perfil empresarial brasileiro, incluindo distribuição por porte, natureza jurídica, atividade econômica e localização geográfica.
+
+Os arquivos do dashboard estão disponíveis em `dashboards/tableau/`.
 
 ## Estrutura do projeto
 
@@ -73,6 +129,8 @@ Os arquivos originais não são versionados no GitHub devido ao seu tamanho. Ele
 cnpj-data-engineering/
 ├── config/
 ├── dags/
+├── dashboards/
+│   └── tableau/
 ├── data/
 │   ├── bronze/
 │   ├── silver/
@@ -82,14 +140,13 @@ cnpj-data-engineering/
 ├── notebooks/
 ├── plugins/
 ├── sql/
-│   ├── gold/
-│   └── silver/
 ├── src/
 │   ├── config/
+│   ├── database/
 │   ├── ingestion/
 │   ├── processing/
-│   ├── schemas/
 │   ├── quality/
+│   ├── schemas/
 │   └── transformations/
 ├── tests/
 ├── .env.example
@@ -98,17 +155,17 @@ cnpj-data-engineering/
 └── README.md
 ```
 
-**Observação:** os diretórios `data/` e `logs/` são utilizados localmente, mas seus conteúdos são ignorados pelo Git para evitar o versionamento de grandes volumes de dados e arquivos temporários.
+Os diretórios `data/` e `logs/` são utilizados localmente, mas seus conteúdos são ignorados pelo Git para evitar o versionamento de grandes volumes de dados e arquivos temporários.
 
 ## Ambiente de desenvolvimento
 
-O ambiente é executado localmente utilizando Docker Compose, reduzindo a necessidade de instalações e configurações individuais das dependências.
+O ambiente é executado localmente utilizando Docker Compose.
 
 ### Pré-requisitos
 
-- Docker Desktop
-- Git
-- Visual Studio Code (opcional)
+- Docker Desktop.
+- Git.
+- Tableau Desktop (para visualizar e explorar o dashboard).
 
 ### Configuração
 
@@ -119,7 +176,7 @@ git clone <URL_DO_REPOSITORIO>
 cd cnpj-data-engineering
 ```
 
-Crie o arquivo de variáveis de ambiente a partir do exemplo:
+Crie o arquivo de variáveis de ambiente:
 
 **PowerShell:**
 
@@ -127,72 +184,83 @@ Crie o arquivo de variáveis de ambiente a partir do exemplo:
 Copy-Item .env.example .env
 ```
 
-Inicialize a imagem e configure a autenticação do Airflow:
+Edite o arquivo `.env`, configurando as credenciais e secrets do ambiente.
+
+Construa as imagens:
 
 ```bash
 docker compose build
+```
+
+Inicialize o ambiente e configure a autenticação do Airflow:
+
+```bash
 docker compose --profile init run --rm airflow-init
 ```
 
 Durante a inicialização, será solicitada a criação da senha do usuário `avaliador`.
 
-Após a conclusão da inicialização, inicie os serviços:
+Após a conclusão:
 
 ```bash
 docker compose up -d
 ```
 
-Para verificar o estado dos containers:
+Verifique os serviços:
 
 ```bash
 docker compose ps
 ```
 
-### Acesso ao Airflow
+### Acesso aos serviços
 
-Após a inicialização, a interface web estará disponível em:
+| Serviço | Endereço |
+|---|---|
+| Airflow | http://localhost:8080 |
+| Jupyter Lab | http://localhost:8888 |
+| MySQL | localhost:3307 |
 
-[http://localhost:8080](http://localhost:8080)
-
-**Credenciais:**
+**Airflow — credenciais de avaliação:**
 
 - Usuário: `avaliador`
-- Senha: definida durante a inicialização do ambiente.
+- Senha: definida durante a inicialização.
 
-O usuário disponibilizado para avaliação possui perfil somente leitura (*Viewer*), permitindo consultar a interface e acompanhar os pipelines sem modificar a configuração do ambiente.
+O usuário de avaliação possui perfil somente leitura (*Viewer*), permitindo consultar a interface e acompanhar os pipelines sem modificar a configuração do ambiente.
 
-## Processamento de dados
+### Banco de dados
 
-O processamento utiliza PySpark para leitura, transformação e gravação dos arquivos em formato Parquet.
+O MySQL disponibiliza os resultados analíticos para consultas externas.
 
-As transformações implementadas na camada Silver incluem:
+- Host: `127.0.0.1`
+- Porta: `3307`
+- Banco: configurado pela variável `MYSQL_DATABASE`.
 
-- Definição explícita de schema para leitura dos arquivos CSV.
-- Preservação dos códigos cadastrais como strings, evitando perda de zeros à esquerda.
-- Remoção de registros identificados como inválidos.
-- Padronização de campos textuais.
-- Conversão do capital social para o tipo decimal.
-- Gravação dos dados processados em formato Parquet.
+As credenciais devem ser consultadas no arquivo `.env` local.
+
+## Orquestração
+
+O Apache Airflow é responsável por coordenar a execução das etapas do pipeline.
+
+A DAG principal `companies_pipeline` integra as etapas de:
+
+1. Ingestão dos arquivos.
+2. Processamento Silver de empresas, estabelecimentos e sócios.
+3. Construção das agregações Gold.
+4. Integração dos indicadores.
+5. Carga dos resultados no MySQL.
+
+As etapas são organizadas em DAGs independentes, permitindo modularidade e acompanhamento individual das execuções.
 
 ## Decisões técnicas
 
-- **Docker:** proporciona um ambiente reproduzível, reduzindo dependências de instalações locais.
-- **PySpark:** permite trabalhar com grandes volumes de dados utilizando processamento distribuído.
-- **Parquet:** oferece armazenamento colunar, favorecendo a compressão e a eficiência de consultas analíticas.
-- **Arquitetura Medallion:** separa os dados brutos dos dados tratados e das estruturas analíticas.
+- **Docker:** proporciona um ambiente reproduzível e reduz dependências de instalações locais.
+- **PySpark:** permite processar grandes volumes de dados utilizando processamento distribuído.
+- **Parquet:** oferece armazenamento colunar, favorecendo compressão e eficiência de consultas analíticas.
+- **Arquitetura Medallion:** separa os dados brutos, tratados e agregados.
+- **Airflow:** permite orquestrar e monitorar fluxos de processamento independentes.
+- **MySQL:** disponibiliza os resultados analíticos para ferramentas externas.
+- **Tableau:** permite explorar visualmente os indicadores construídos na camada Gold.
 - **Variáveis de ambiente:** evitam manter credenciais e configurações sensíveis diretamente no código.
-- **Separação de responsabilidades:** organiza ingestão, processamento, schemas e transformações em módulos independentes.
-- **Tratamento de erros e logging:** facilita o acompanhamento da execução e a identificação de falhas durante o processamento.
-
-## Próximas etapas
-
-- [ ] Implementar as DAGs de ingestão e processamento no Airflow.
-- [ ] Desenvolver as transformações da camada Gold.
-- [ ] Implementar verificações automatizadas de qualidade dos dados.
-- [ ] Criar testes unitários com Pytest.
-- [ ] Integrar os resultados analíticos ao MySQL.
-- [ ] Documentar métricas e resultados do processamento.
-
----
+- **Separação de responsabilidades:** organiza ingestão, processamento, schemas, qualidade e transformações em módulos independentes.
 
 **Projeto desenvolvido para aplicar conceitos de Engenharia de Dados em um cenário de processamento de dados públicos em larga escala.**
